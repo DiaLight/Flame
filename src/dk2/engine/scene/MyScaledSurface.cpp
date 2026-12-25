@@ -15,6 +15,7 @@
 
 dk2::MyScaledSurface *dk2::MyScaledSurface::constructor(MyDblNamedSurface *surfdn_, int idx) {
     MySurfaceWrapper surfw;
+    surfw.texFlags = 0;  // withData() leaves it uninitialized, but it selects the name of the texture
     this->idx = idx;
     this->color21 = surfdn_->color50 * 255.0;
     this->surfh = NULL;
