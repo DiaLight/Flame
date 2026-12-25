@@ -90,7 +90,7 @@ int dk2::CGuiManager::sub_52BC50(CDefaultPlayerInterface *plif) {
     this->fA4 = 0;
     this->fA8 = 0;
     this->mousePos = patch::hires_menu::screenToGui(*MyWindow_instance.getMousePos());
-    this->probably_isCursorAtButton();
+    int isCursorAtButton = this->probably_isCursorAtButton();
     Pos2i cursor = toVirtual(this, this->mousePos);
 
     if (this->f18 == 1) this->pbtn_A0 = this->pBtn;
@@ -152,7 +152,7 @@ int dk2::CGuiManager::sub_52BC50(CDefaultPlayerInterface *plif) {
         }
         this->is_clicked = 0;
     }
-    return this->isButtonVisited;
+    return isCursorAtButton;
 }
 
 int dk2::CGuiManager::probably_isCursorAtButton() {
