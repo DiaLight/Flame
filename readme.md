@@ -70,3 +70,10 @@ cmd (instructions is not for powershell):
 - `cmake --install .`
 - `copy /Y "..\install\PATCH.dll" "<Dungeon Keeper2 dir>\PATCH.dll"`
 - `copy /Y "..\install\flame" "<Dungeon Keeper2 dir>\flame"`
+
+The build reads the export names of `QMIXER.DLL` and `WEANETR.dll` of the original game.
+To take them from your installed game add its directory to the first cmake command:
+- `cmake -DCMAKE_BUILD_TYPE=Debug -GNinja -DCMAKE_INSTALL_PREFIX=../install "-DDK2_DIR=<Dungeon Keeper2 dir>" ..`
+
+The files are only read, nothing is copied from the game or written to it.
+Without `DK2_DIR` the build uses the files in `libs/qmixer_dll` and `libs/weanetr_dll`

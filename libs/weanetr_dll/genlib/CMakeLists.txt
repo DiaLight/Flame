@@ -1,6 +1,8 @@
 find_program(LIB_PROGRAM lib)
 find_program(DUMPBIN_PROGRAM dumpbin)
 
+find_dk2_file(WEANETR_DLL WEANETR.dll ${CMAKE_HOME_DIRECTORY}/libs/weanetr_dll/WEANETR.dll)
+
 set(GENLIB_LIB weanetr.lib)
 
 set(ABS_GENLIB_LIB ${GENLIB_LIB})
@@ -8,10 +10,10 @@ list(TRANSFORM ABS_GENLIB_LIB PREPEND "${CMAKE_CURRENT_LIST_DIR}/")
 add_custom_command(
         OUTPUT ${ABS_GENLIB_LIB}
         COMMAND cmd /C ${CMAKE_HOME_DIRECTORY}/tools/genlib/gen_map.bat
-        ${DUMPBIN_PROGRAM} ${CMAKE_HOME_DIRECTORY}/libs/weanetr_dll/WEANETR.dll weanetr.def WEANETR
+        ${DUMPBIN_PROGRAM} ${WEANETR_DLL} weanetr.def WEANETR
         COMMAND cmd /C ${CMAKE_HOME_DIRECTORY}/tools/genlib/gen_lib.bat
         ${LIB_PROGRAM} weanetr.def ${ABS_GENLIB_LIB}
-        DEPENDS ${CMAKE_HOME_DIRECTORY}/libs/weanetr_dll/WEANETR.dll
+        DEPENDS ${WEANETR_DLL}
         COMMENT "genlib ${GENLIB_LIB}"
 )
 
