@@ -251,6 +251,8 @@ void dk2::group_SceneObject2E_by_AtlasMeshGroup_andDraw() {
         meshGroup->totalTriangles += sceneObj->lod__triangleCount;
         meshGroup->totalVertices += sceneObj->numVertsEx;
     }
+    // the software renderer keeps its vertices in vertices18x2, MyD3D3Vertices is not allocated there
+    const bool hasMyD3D3Vertices = (MyDirectDraw_instance_triangles.flags & MyDirectDraw_isSoftware3D_MMX) == 0;
     for (AtlasMeshGroup *cur = lastGroup; cur; cur = cur->byRender_next) {
         selectAtlasMeshGroup(cur);
         for (SceneObject2E *sceneObj = cur->sceneObjects_first; sceneObj; sceneObj = sceneObj->next) {
@@ -262,7 +264,7 @@ void dk2::group_SceneObject2E_by_AtlasMeshGroup_andDraw() {
             sceneObj->mesh->v___addRenderObj((uint16_t) sceneObj->f2C_, sceneObj);
 
             {  // patch
-                if(sceneObj->mesh->getVtbl() == dk2::CEngineDynamicHeightField::vftable) {
+                if(hasMyD3D3Vertices && sceneObj->mesh->getVtbl() == dk2::CEngineDynamicHeightField::vftable) {
                     auto *dyhf = (dk2::CEngineDynamicHeightField *) sceneObj->mesh;
                     int c1 = dk2::g_DrawTriangleList_trianglesCount;
                     auto *ids = g_DrawTriangleList_lpwIndices;
@@ -291,7 +293,7 @@ void dk2::group_SceneObject2E_by_AtlasMeshGroup_andDraw() {
 
 //                    dump(*tex1, "test");
                 }
-                if(cur->texStagesCount > 1) {
+                if(hasMyD3D3Vertices && cur->texStagesCount > 1) {
                     if(sceneObj->mesh->getVtbl() == dk2::CEngineStaticMesh::vftable) {
                         auto *st = (dk2::CEngineStaticMesh *) sceneObj->mesh;
                     }
