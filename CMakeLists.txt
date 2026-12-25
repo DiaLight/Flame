@@ -9,7 +9,7 @@ if(NO_VCRUNTIME)
 endif()
 
 option(USE_CONFIGURE_DATE "Add configure date marker in output build")
-option(DK2_DIR "Dungeon Keeper 2 directory (for comfortable development)")
+set(DK2_DIR "" CACHE PATH "Dungeon Keeper 2 directory (original game files for the build, comfortable development)")
 option(DK2_OPENGL "Experimental try to replace render engine from directx6 to opengl" OFF)
 
 message(STATUS "CMAKE_SYSTEM_VERSION: ${CMAKE_SYSTEM_VERSION}")
@@ -79,6 +79,22 @@ set(OUTPUT_VERSION "${VER_PRODUCT_NUMBER}.${VER_PRODUCT_VERSION}.${VER_BUILD_NUM
 if(CONFIGURE_DATE)
   string(APPEND OUTPUT_VERSION "-${CONFIGURE_DATE}")
 endif ()
+
+# Original game file needed by the build: from the local installation (DK2_DIR) or from the source tree
+function(find_dk2_file OUT_VAR FILE_NAME SOURCE_TREE_FILE)
+  if(DK2_DIR AND EXISTS "${DK2_DIR}/${FILE_NAME}")
+    file(TO_CMAKE_PATH "${DK2_DIR}/${FILE_NAME}" FOUND_FILE)
+  elseif(EXISTS "${SOURCE_TREE_FILE}")
+    set(FOUND_FILE "${SOURCE_TREE_FILE}")
+  else()
+    message(FATAL_ERROR "The build needs ${FILE_NAME} of the original game. It is not found in:\n"
+            "  DK2_DIR=\"${DK2_DIR}\"\n"
+            "  \"${SOURCE_TREE_FILE}\"\n"
+            "Pass the directory of the installed game: -DDK2_DIR=\"<Dungeon Keeper2 dir>\"")
+  endif()
+  message(STATUS "${FILE_NAME}: ${FOUND_FILE}")
+  set(${OUT_VAR} "${FOUND_FILE}" PARENT_SCOPE)
+endfunction()
 
 add_subdirectory(mapping)
 add_subdirectory(tools)
