@@ -17,6 +17,7 @@
 #include "dk2/MyD3D3Vertex.h"
 #include "dk2/engine/scene/MyDirectDraw_flags.h"
 #include "patches/logging.h"
+#include "patches/big_resolution_fix/hires_menu.h"
 #include "patches/opengl/opengl_patch.h"
 #include "tools/visual_debug.h"
 #include "dk2/engine/primitive/2d/world/CEngineDynamicHeightField.h"
@@ -475,10 +476,11 @@ void __cdecl dk2::updateLoadingScreenProgress(int arg0, int a1_pstatus) {
 
         if (MyWindow_instance.getSurf_lock()) {
             AABB a1;
-            a1.minX = 23 * MyWindow_instance.dwWidth / 640;
-            a1.minY = 445 * MyWindow_instance.dwHeight / 480;
-            a1.maxY = 457 * MyWindow_instance.dwHeight / 480;
-            a1.maxX = a1.minX + arg0 * (188 * MyWindow_instance.dwWidth / 640 - a1.minX) / 33;
+            Size2i guiSize = patch::hires_menu::guiSize();
+            a1.minX = 23 * guiSize.w / 640;
+            a1.minY = 445 * guiSize.h / 480;
+            a1.maxY = 457 * guiSize.h / 480;
+            a1.maxX = a1.minX + arg0 * (188 * guiSize.w / 640 - a1.minX) / 33;
             Bgraf color;
             *(DWORD *) &color = 0xFFFF6E00;
             color.fill = 0;

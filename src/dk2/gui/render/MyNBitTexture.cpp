@@ -5,6 +5,7 @@
 #include <dk2/text/render/MyStringTexture.h>
 #include <dk2_functions.h>
 #include <dk2_globals.h>
+#include "patches/big_resolution_fix/hires_menu.h"
 #include "patches/opengl/opengl_patch.h"
 #include "tools/visual_debug.h"
 
@@ -169,10 +170,13 @@ char dk2::CFrontEndComponent::drawText(MyStringTexture *mst) {
     }
 
     g_curFontObj->checkFlag8(&status);
-    g_MyTextRenderer_instance_70D608.renderText(
-            &status, mst->aabb,
-            (uint8_t *) mst->string_MB,
-            g_curFontObj, NULL);
+    {
+        patch::hires_menu::RecordText record(mst->surf_360C);
+        g_MyTextRenderer_instance_70D608.renderText(
+                &status, mst->aabb,
+                (uint8_t *) mst->string_MB,
+                g_curFontObj, NULL);
+    }
 
 
     if(patch::opengl_patch::enabled) {
@@ -213,20 +217,32 @@ unsigned __int8 dk2::MyNBitTexture::f10_5C1400(int a2, int a3, int a4, Bgraf col
 
 
 char __cdecl dk2::static_MyNBitTexture_f0(int x, int y, Bgraf color) {
+    patch::hires_menu::PrimitiveScale scale;
+    if (scale) return (char) scale.fill({x, y, x + 1, y + 1}, color);
     return pMyNBitTexture->v_f0(x, y, color);
 }
 
 int __cdecl dk2::static_MyNBitTexture_f4(AABB *a1, Bgraf a2_color) {
+    patch::hires_menu::PrimitiveScale scale;
+    if (scale) return (g_MyNBitTexture_surf_f0 & 4) != 0 ? scale.frame(*a1, a2_color) : scale.fill(*a1, a2_color);
     if (!AABB_isIntersectsWithScreen(a1)) return 0;
     return pMyNBitTexture->v_f4(a1, a2_color);
 }
 
 int __cdecl dk2::static_MyNBitTexture_f8(AABB *a1, Bgraf a2) {
+    patch::hires_menu::PrimitiveScale scale;
+    if (scale) return scale.frame(*a1, a2);
     if (!AABB_isIntersectsWithScreen(a1)) return 0;
     return pMyNBitTexture->v_f8(a1, a2);
 }
 
 int __cdecl dk2::static_MyNBitTexture_f1C(int a1, int a2, int a3, int a4, Bgraf a5_color) {
+    patch::hires_menu::PrimitiveScale scale;
+    if (scale) {
+        Pos2i from = scale.map(a1, a2);
+        Pos2i to = scale.map(a3, a4);
+        a1 = from.x, a2 = from.y, a3 = to.x, a4 = to.y;
+    }
     AABB v6;
     v6.minX = a1;
     v6.minY = a2;
@@ -237,6 +253,8 @@ int __cdecl dk2::static_MyNBitTexture_f1C(int a1, int a2, int a3, int a4, Bgraf 
 }
 
 __int16 __cdecl dk2::static_MyNBitTexture_f20(int a1, int a2, int a3, Bgraf a4_color) {
+    patch::hires_menu::PrimitiveScale scale;
+    if (scale) return (__int16) scale.fill({std::min(a1, a1 + a3), a2, std::max(a1, a1 + a3), a2 + 1}, a4_color);
     AABB v6;
     v6.minX = a1;
     v6.minY = a2;
@@ -247,6 +265,8 @@ __int16 __cdecl dk2::static_MyNBitTexture_f20(int a1, int a2, int a3, Bgraf a4_c
 }
 
 int __cdecl dk2::static_MyNBitTexture_f24(int a1, int a2, int a3, Bgraf a4_color) {
+    patch::hires_menu::PrimitiveScale scale;
+    if (scale) return scale.fill({a1, std::min(a2, a2 + a3), a1 + 1, std::max(a2, a2 + a3)}, a4_color);
     AABB v5;
     v5.minX = a1;
     v5.minY = a2;
@@ -257,6 +277,11 @@ int __cdecl dk2::static_MyNBitTexture_f24(int a1, int a2, int a3, Bgraf a4_color
 }
 
 int __cdecl dk2::static_MyNBitTexture_f10(int a1_mouseX, int a2_mouseY, int a3, Bgraf color) {
+    patch::hires_menu::PrimitiveScale scale;
+    if (scale) {
+        Pos2i center = scale.map(a1_mouseX, a2_mouseY);
+        a1_mouseX = center.x, a2_mouseY = center.y, a3 = scale.mapLength(a3);
+    }
     AABB v5;
     v5.minY = a2_mouseY - a3;
     v5.minX = a1_mouseX - a3;
@@ -267,6 +292,11 @@ int __cdecl dk2::static_MyNBitTexture_f10(int a1_mouseX, int a2_mouseY, int a3, 
 }
 
 BYTE *__cdecl dk2::MyNBitTexture_f14_renderIfInScreen(int centerX, int centerY, int size, Bgraf a4) {
+    patch::hires_menu::PrimitiveScale scale;
+    if (scale) {
+        Pos2i center = scale.map(centerX, centerY);
+        centerX = center.x, centerY = center.y, size = scale.mapLength(size);
+    }
     AABB v5;
     v5.minY = centerY - size;
     v5.minX = centerX - size;
@@ -277,6 +307,11 @@ BYTE *__cdecl dk2::MyNBitTexture_f14_renderIfInScreen(int centerX, int centerY, 
 }
 
 char __cdecl dk2::static_MyNBitTexture_f18(int a1, int a2, int a3, Bgraf color) {
+    patch::hires_menu::PrimitiveScale scale;
+    if (scale) {
+        Pos2i center = scale.map(a1, a2);
+        a1 = center.x, a2 = center.y, a3 = scale.mapLength(a3);
+    }
     AABB v6;
     v6.minY = a2 - a3;
     v6.minX = a1 - a3;
@@ -287,11 +322,18 @@ char __cdecl dk2::static_MyNBitTexture_f18(int a1, int a2, int a3, Bgraf color) 
 }
 
 int __cdecl dk2::MyNBitTexture_fC(AABB *a1, Bgraf a2) {
+    patch::hires_menu::PrimitiveScale scale;
+    if (scale) return scale.fill(*a1, a2);
     if (!AABB_isIntersectsWithScreen(a1)) return 0;
     return (uint8_t) pMyNBitTexture->v_fC(a1, a2);
 }
 
 char __cdecl dk2::static_MyNBitTexture_f30(int a1, int a2, const char *a3_text, Bgraf a4_color) {
+    patch::hires_menu::PrimitiveScale scale;
+    if (scale) {
+        Pos2i pos = scale.map(a1, a2);
+        a1 = pos.x, a2 = pos.y;
+    }
     return pMyNBitTexture->v_f30(a1, a2, a3_text, a4_color);
 }
 

@@ -29,6 +29,7 @@
 #include "dk2/dk2_memory.h"
 #include "dk2_functions.h"
 #include "dk2_globals.h"
+#include "patches/big_resolution_fix/hires_menu.h"
 #include "patches/opengl/opengl_patch.h"
 
 
@@ -814,6 +815,11 @@ int *dk2::MyFontRendererBase::renderChar(
     out_aabb->minY = pos_y;
     out_aabb->maxX = pos_x + renderPlace.maxX - renderPlace.minX;
     out_aabb->maxY = pos_y + renderPlace.maxY - renderPlace.minY;
+
+    if (patch::hires_menu::drawGlyph(mySurface, fontObj, textFont, fontChrIdx, *chrPos)) {
+        textFont->v_release();
+        return *pstatus = 0, pstatus;
+    }
 
     CharRenderCtx rctx;
     rctx.fontObj = fontObj;

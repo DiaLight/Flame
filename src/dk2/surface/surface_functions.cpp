@@ -7,6 +7,7 @@
 #include <dk2/MySurface.h>
 #include <patches/logging.h>
 #include <patches/micro_patches.h>
+#include "patches/big_resolution_fix/hires_menu.h"
 #include "patches/opengl/opengl_patch.h"
 
 
@@ -51,6 +52,7 @@ int *dk2::MySurface_static_copy(int *pstatus, MySurface *dst, int x, int y, MySu
     if (aabb) {
         if (aabb->minX > aabb->maxX || aabb->minY > aabb->maxY || !v16.contains(aabb)) return *pstatus = -1, pstatus;
     }
+    if (patch::hires_menu::drawSprite(dst, x, y, src, aabb, a7 == 1)) return *pstatus = 0, pstatus;
     int v9 = a7;
     if (MyResources_instance.video_settings.stipple_alpha && !a7)
         v9 = 2;

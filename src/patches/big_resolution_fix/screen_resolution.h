@@ -14,6 +14,7 @@ namespace patch::screen_resolution {
 
     void patchMenuWindowResolution(uint32_t &width, uint32_t &height);
     void patchGameWindowResolution();
+    bool isMenuSupportedByGog();
 
 }
 

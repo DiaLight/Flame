@@ -25,6 +25,7 @@
 #include "patches/replace_mouse_dinput_to_user32.h"
 #include "patches/protocol_dump.h"
 #include "dk2/engine/game_engine.h"
+#include "patches/big_resolution_fix/hires_menu.h"
 #include "patches/opengl/opengl_patch.h"
 
 #if __has_include(<dk2_research.h>)
@@ -34,6 +35,7 @@
 
 dk2::CComponent *dk2::CGameComponent::mainGuiLoop() {
     patch::log::dbg("enter CGameComponent");
+    patch::hires_menu::end();  // launchGame() begins it again if the front end is shown
     GUID zero = {0};
     if (memcmp(&MyResources_instance.video_settings.deviceGuid, &zero, sizeof(GUID)) == 0) {
         MyD3DevInfo devInfo_;

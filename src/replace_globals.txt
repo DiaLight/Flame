@@ -255,6 +255,9 @@
 # CGuiManager
 0052B8F0 int CGuiManager::createElements(WindowCfg **, CDefaultPlayerInterface *)
 0052BBD0 int CGuiManager::doDraw2dGui(CFrontEndComponent *)
+0052BC50 int CGuiManager::sub_52BC50(CDefaultPlayerInterface *)
+0052BFC0 int CGuiManager::probably_isCursorAtButton()
+0052C0A0 int CGuiManager::fun_52C0A0(Pos2i, int, int)
 
 # CWindow
 0052CE50 AABB *CWindow::getScreenPos(AABB *)
@@ -267,6 +270,7 @@
 0052F140 int CFrontEndComponent::launchGame()
 0052F9E0 CComponent *CFrontEndComponent::mainGuiLoop()
 0052FAF0 int __cdecl CFrontEndComponent_onKeyboardActionWithCtrl(int, int, uint32_t, CFrontEndComponent *)
+0052FBF0 int __cdecl CFrontEndComponent_onMouseAction(int, int, int, int, CFrontEndComponent *)
 0052FF00 int CFrontEndComponent::draw2dGui()
 005329A0 char CFrontEndComponent::renderButtonsText_5329A0(int, uint8_t, RenderButtonTextInfo *, int)
 005334C0 int CFrontEndComponent::draw2dGui_0()
