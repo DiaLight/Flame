@@ -239,6 +239,15 @@ struct WelcomeWindow {
             }
             _opt.update_changes();
         }
+        ImGui::BeginDisabled(!_opt._options[o_windowed.path]->value.bool_value);
+        ImGui::Indent();
+        if(ImGui::Checkbox("Fit window to monitor", &_opt._options[o_fit_window.path]->value.bool_value)) {
+            _opt.update_changes();
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        HelpMarker(_opt._options[o_fit_window.path]->opt->help);
+        ImGui::Unindent();
         ImGui::Text("Gog patch enabled: %s", _opt._options[o_gog_enabled.path]->value.bool_value ? "true" : "false");
 //        iNeedMultithreading();
 
