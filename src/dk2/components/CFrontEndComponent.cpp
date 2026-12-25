@@ -6,10 +6,12 @@
 #include <dk2/Obj543D99.h>
 #include <dk2/button/CListBox.h>
 #include <dk2/button/CTextInput.h>
+#include <dk2/button/button_types.h>
 #include <dk2/network/FoundSessionDesc.h>
 #include <dk2/network/MLDPLAY_SESSIONDESC.h>
 #include <dk2/network/protocol/NetMessage_65.h>
 #include <patches/auto_network.h>
+#include <patches/big_resolution_fix/hires_menu.h>
 #include <patches/big_resolution_fix/screen_resolution.h>
 #include <weanetr_dll/MLDPlay.h>
 #include "dk2/CListBox_ItemHeightCfg.h"
@@ -47,7 +49,8 @@ void dk2::CFrontEndComponent::showTitleScreen() {
             Buffer,
             extensionFlags);
     if ( status >= 0 ) {
-        static_MyDdSurfaceEx_BltWait(&status, this->pMyDdSurfaceEx, 0, 0, &this->titleScreen, 0, 0);
+        if (!patch::hires_menu::drawPicture(this->pMyDdSurfaceEx, &this->titleScreen))
+            static_MyDdSurfaceEx_BltWait(&status, this->pMyDdSurfaceEx, 0, 0, &this->titleScreen, 0, 0);
         MyWindow_instance.prepareScreen();
         if ( MyDdSurface_addRef(&this->titleScreen.dd_surf, 0) )
             MyDdSurface_release(&status, &this->titleScreen.dd_surf);
@@ -99,6 +102,78 @@ dk2::CComponent *dk2::CFrontEndComponent::mainGuiLoop() {
             this->release();
     }
     return this->f4_nextComponent;
+}
+
+namespace {
+
+    // 005452A0: a click on another player in the multiplayer lobby changes the alliance with him
+    void toggleAllianceAt(dk2::CFrontEndComponent *front, const dk2::Pos2i &pos) {
+        memset(front->listItemToPlayerIdx, 0xFF, sizeof(front->listItemToPlayerIdx));
+        int count = 0;
+        for (int i = 0; i < front->playersCount && i < 8; ++i) {
+            if (dk2::g_MyPlayerConfig_instance_arr[i].flags & 7) front->listItemToPlayerIdx[count++] = i;
+        }
+        int slot = dk2::WeaNetR_instance.playersSlot;
+        for (int i = 0; i < count && i < dk2::g__humanPlayersCount + dk2::g__aiPlayersCount; ++i) {
+            const dk2::AABB &area = front->aabb15_x8[i];
+            if (pos.x < area.minX || pos.x >= area.maxX || pos.y < area.minY || pos.y >= area.maxY) continue;
+            int playerIdx = front->listItemToPlayerIdx[i];
+            if (playerIdx == slot) continue;
+            char &relation = dk2::g_MyPlayerConfig_instance_arr[slot]._relations1[playerIdx];
+            relation = relation == 0;
+        }
+    }
+}
+
+int __cdecl dk2::CFrontEndComponent_onMouseAction(
+        int keyCode, int isPressed, int mouseX, int mouseY, CFrontEndComponent *front) {
+    static AABB activeInputArea {0, 0, 0, 0};
+    front->timestampMs = getTimeMs();
+    CGuiManager &gui = front->cgui_manager;
+    if (isPressed) {
+        Pos2i pos = patch::hires_menu::screenToGui({mouseX, mouseY});
+        auto contains = [&pos](const AABB &area) {
+            return area.minX <= pos.x && pos.x < area.maxX && area.minY <= pos.y && pos.y < area.maxY;
+        };
+        // a click outside of the active input field finishes the input
+        if (g_mouseAct_bool73EDA0 && !contains(activeInputArea)) {
+            gui.inputFieldTypingText = 0;
+            gui.spinButtonActive = 0;
+            gui.pbtn_A0 = NULL;
+            if (CTextInput *input = (CTextInput *) g_button73ED9C) {
+                input->f3D__isPressed = 0;
+                if (input->field_284 == 1 && wcslen(gui.str) == 0) {
+                    input->v_fun_52CA70(input->str1);
+                } else {
+                    input->v_fun_52CA70(gui.str);
+                }
+                if (input->f70_id != 460 && input->f49_leftClickHandler) {
+                    input->f49_leftClickHandler(
+                        input->f63_clickHandler_arg1, input->f67_clickHandler_arg2, (CDefaultPlayerInterface *) front);
+                }
+                input->field_280 = 0;
+            }
+            g_mouseAct_bool73EDA0 = 0;
+            g_button73ED9C = NULL;
+        }
+        CWindow *window = &gui.windowListEnd;
+        while (window && !window->f44_isCurrent) window = window->f5E_next;
+        for (CButton *btn = window ? window->f66_buttons : NULL; btn; btn = btn->f78_next) {
+            if (btn->f6F_kind != BT_CTextInput) continue;
+            AABB screenArea, area;
+            btn->fun_528520((int *) &screenArea);
+            gui.scaleAabb_2560_1920(&area, &screenArea);
+            if (!contains(area)) continue;
+            activeInputArea = area;
+            g_mouseAct_bool73EDA0 = 1;
+            g_button73ED9C = btn;
+            break;
+        }
+        sub_5392E0(keyCode, front);
+        if (front->_tableTy == 16) toggleAllianceAt(front, pos);
+    }
+    gui.fun_52C0A0({mouseX, mouseY}, keyCode, isPressed);
+    return 1;
 }
 
 char dk2::CFrontEndComponent::sub_5435E0(int a2, CFrontEndComponent *a3_comp) {
@@ -521,14 +596,26 @@ int dk2::CFrontEndComponent::launchGame() {
     MyWindow_instance.recreateOnPrepare = 0;
     uint32_t screenWidth = 640u;
     uint32_t screenHeight = 480u;
-    patch::screen_resolution::patchMenuWindowResolution(screenWidth, screenHeight);
-    if (!MyWindow_instance.prepareScreenEx(
-               screenWidth, screenHeight,
+    // the pictures of the 2d front end exist for 640x480 only
+    if (!MyResources_instance.gameCfg.useFe2d_unk1)
+        patch::screen_resolution::patchMenuWindowResolution(screenWidth, screenHeight);
+    auto prepareMenuScreen = [this](uint32_t width, uint32_t height) {
+        return MyWindow_instance.prepareScreenEx(
+               width, height,
                MyResources_instance.video_settings.display_bitnes,
                MyResources_instance.video_settings.isWindowed,
                this->isUseFe3d != 1,
                this->isUseFe3d == 1
-               )) return 0;
+               );
+    };
+    if (!prepareMenuScreen(screenWidth, screenHeight)) {
+        if (screenWidth == 640 && screenHeight == 480) return 0;
+        patch::log::err("menu resolution %dx%d is not available. falling back to 640x480", screenWidth, screenHeight);
+        screenWidth = 640;
+        screenHeight = 480;
+        if (!prepareMenuScreen(screenWidth, screenHeight)) return 0;
+    }
+    patch::hires_menu::begin((int) screenWidth, (int) screenHeight);
     this->pMyDdSurfaceEx = MyWindow_instance.getCurOffScreenSurf();
 
     int status;
@@ -569,7 +656,7 @@ int dk2::CFrontEndComponent::launchGame() {
     }
     CWorld_instance.showLoadingScreen();
     CWorld_instance.releaseLoadingScreenSurface();
-    RECT v16_rect{12, 435, 201, 473};
+    RECT v16_rect = patch::hires_menu::guiToScreen({12, 435, 201, 473});
 
     if(patch::opengl_patch::enabled) {
         patch::opengl_patch::fillWithColor(*MyWindow_instance.getCurOffScreenSurf(), &v16_rect, Bgraf {0, 0, 0, 0, 0});
@@ -1107,6 +1194,7 @@ int __cdecl dk2::CButton_handleLeftClick_randomMap(int a1, int a2, CFrontEndComp
 
 
 int dk2::CFrontEndComponent::draw2dGui_0() {
+    patch::hires_menu::GuiDrawScope guiDrawScope;
     this->pMyDdSurfaceEx = MyWindow_instance.getCurOffScreenSurf();
     MyWindow_instance.getMousePos();
     if (MyWindow_instance.getSurf_lock() != 0) {

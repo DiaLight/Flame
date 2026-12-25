@@ -14,6 +14,7 @@
 #include "dk2_functions.h"
 #include "dk2_globals.h"
 #include "dk2_memory.h"
+#include "patches/big_resolution_fix/hires_menu.h"
 #include "patches/micro_patches.h"
 #include "patches/opengl/opengl_patch.h"
 
@@ -369,7 +370,7 @@ int dk2::CWorld::loadFromFile(const char *a2_savePath) {
 
 namespace dk2 {
 
-    void showAndPaint(dk2::CWorld *self, const char *path) {
+    bool showAndPaint(dk2::CWorld *self, const char *path) {
         int a1_pstatus;
         unsigned __int16 ResourceExtensionFlags = getResourceExtensionFlags();
         loadArtToSurfaceEx(
@@ -378,12 +379,23 @@ namespace dk2 {
             &MyResources_instance.frontEndFileMan,
             path,
             ResourceExtensionFlags);
-        if (a1_pstatus < 0) return;
+        if (a1_pstatus < 0) return false;
         self->loadingScreen_present = 1;
         MyDdSurfaceEx *CurOffScreenSurf = MyWindow_instance.getCurOffScreenSurf();
+        if (patch::hires_menu::drawPicture(CurOffScreenSurf, &self->loadingScreen_surf)) {
+            static_MyDdSurfaceEx_BltWait(&a1_pstatus, &g_primarySurf, 0, 0, CurOffScreenSurf, NULL, 0);
+            return true;
+        }
         static_MyDdSurfaceEx_BltWait(&a1_pstatus, CurOffScreenSurf, 0, 0, &self->loadingScreen_surf, NULL, 0);
         MyDdSurfaceEx *PrimarySurf = &g_primarySurf;  // MyInputManagerCb_instance.inputSurf.v_getPrimarySurf(),  // 0079D200 &g_primarySurf
         static_MyDdSurfaceEx_BltWait(&a1_pstatus, PrimarySurf, 0, 0, &self->loadingScreen_surf, NULL, 0);
+        return true;
+    }
+
+    void formatLoadingScreenPath(char *buffer, int width, int height) {
+        const char *dir = MyResources_instance.playerCfg.kbLayoutId == 17 ? "LoadingScreen-Japanese" : "LoadingScreen";
+        const char *prefix = MyResources_instance.gameCfg.useFe_playMode == 3 ? "M-" : "";
+        sprintf(buffer, "%s\\%sLoadingScreen%dx%d", dir, prefix, width, height);
     }
 
 }
@@ -396,19 +408,16 @@ void dk2::CWorld::showLoadingScreen() {
         if (this->loadingScreen_present) return;
     }
     char Buffer[260];
-    if (MyResources_instance.playerCfg.kbLayoutId == 17) {
-        if (MyResources_instance.gameCfg.useFe_playMode == 3) {
-            sprintf(Buffer, "LoadingScreen-Japanese\\M-LoadingScreen%dx%d", MyWindow_instance.dwWidth, MyWindow_instance.dwHeight);
-        } else {
-            sprintf(Buffer, "LoadingScreen-Japanese\\LoadingScreen%dx%d", MyWindow_instance.dwWidth, MyWindow_instance.dwHeight);
+    if (patch::hires_menu::isActive()) {
+        // the game has pictures for a few sizes only, take the largest one that fits the aspect ratio of the menu
+        static const Size2i sizes[] {{1600, 1200}, {1024, 768}, {800, 600}, {640, 480}};
+        for (const Size2i &size : sizes) {
+            formatLoadingScreenPath(Buffer, size.w, size.h);
+            if (showAndPaint(this, Buffer)) return;
         }
-    } else {
-        if (MyResources_instance.gameCfg.useFe_playMode == 3) {
-            sprintf(Buffer, "LoadingScreen\\M-LoadingScreen%dx%d", MyWindow_instance.dwWidth, MyWindow_instance.dwHeight);
-        } else {
-            sprintf(Buffer, "LoadingScreen\\LoadingScreen%dx%d", MyWindow_instance.dwWidth, MyWindow_instance.dwHeight);
-        }
+        return;
     }
+    formatLoadingScreenPath(Buffer, MyWindow_instance.dwWidth, MyWindow_instance.dwHeight);
     showAndPaint(this, Buffer);
 }
 

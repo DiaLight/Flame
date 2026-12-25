@@ -5,6 +5,7 @@
 #include "dk2/engine/game_engine.h"
 #include "dk2_functions.h"
 #include "dk2_globals.h"
+#include "patches/big_resolution_fix/hires_menu.h"
 #include "patches/opengl/opengl_patch.h"
 #include "dk2/engine/scene/MyDirectDraw_flags.h"
 #include "dk2/engine/scene/MyDirectDraw_engine.h"
@@ -215,7 +216,7 @@ int dk2::CPCEngineInterface::updateCameraState(UpdateCameraStateArgs *args) {
 
         state.v3f = interpVec - Vec3f { 0.f, 0.f, 1.f, };
         state.viewMat = interpMat;
-        state.ww240_viewRange = (double) MyWindow_instance.dwWidth / (fieldOfView + fieldOfView);
+        state.ww240_viewRange = (double) patch::hires_menu::cameraWidth() / (fieldOfView + fieldOfView);
 
         state.farPlane = interpZoom * 0.0020000001;
 
@@ -232,7 +233,7 @@ int dk2::CPCEngineInterface::updateCameraState(UpdateCameraStateArgs *args) {
 
         try_level = 2;
 
-        float aspect = 640.f / (float) MyWindow_instance.dwWidth;
+        float aspect = 640.f / patch::hires_menu::cameraWidth();
         Vec3f a2a { 0.0, 0.0, Q12_decode(cam->curZoomLevel) * aspect * -1.f };
 
         state.v3f = (transpose(cam->matrix) * a2a) + (Q12_decode(q12vec) * Vec3f{1.f, 1.f, -1.f});

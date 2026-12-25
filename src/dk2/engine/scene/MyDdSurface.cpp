@@ -5,6 +5,7 @@
 #include "dk2/MyDdSurface.h"
 #include "dk2_functions.h"
 #include "dk2_globals.h"
+#include "patches/big_resolution_fix/hires_menu.h"
 #include "patches/opengl/opengl_patch.h"
 
 #define SLOBYTE(x)   ((signed char)((x) & 0xFF))
@@ -225,6 +226,11 @@ int *__cdecl dk2::static_MyDdSurfaceEx_BltWait(
             (LONG) dwY + (lpSrcRect->bottom - lpSrcRect->top)};
         patch::opengl_patch::bltTexture(*lpDstSurf, &dstRect, *lpSrcSurf, lpSrcRect);
     } else {
+        if (patch::hires_menu::GuiDrawScope::isCurrentThread() && lpDstSurf == MyWindow_instance.getCurOffScreenSurf()) {
+            if (patch::hires_menu::drawSurface(
+                    lpDstSurf, (int) dwX, (int) dwY,
+                    lpSrcSurf, (AABB *) lpSrcRect, (dwTrans & 1) != 0)) return *pstatus = 0, pstatus;
+        }
         HRESULT hResult = lpDstSurf->dd_surf.dd_surface->BltFast(
                 dwX, dwY,
                 lpSrcSurf->dd_surf.dd_surface, lpSrcRect,

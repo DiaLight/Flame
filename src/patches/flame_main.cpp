@@ -125,6 +125,9 @@ void patch::flameInit(int argc, const char **argv) {
     patch::original_compatible::init();
     patch::protocol_dump::init();
     patch::screen_resolution::init();
+    if (*o_gog_enabled && !patch::screen_resolution::isMenuSupportedByGog()) {
+        o_gog_enabled.set_tmp(false);  // gog offers a few display modes only
+    }
 
 #if __has_include(<dk2_research.h>)
     bug_hunter::init_keyWatcher();

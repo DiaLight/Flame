@@ -9,6 +9,8 @@
 #include <dk2/gui/ButtonCfg.h>
 #include <dk2/gui/CGuiManager.h>
 #include <dk2/button/CButton.h>
+#include <dk2/button/button_types.h>
+#include "patches/big_resolution_fix/hires_menu.h"
 #include "patches/opengl/opengl_patch.h"
 
 
@@ -56,6 +58,158 @@ namespace dk2 {
     };
 }
 
+namespace {
+
+    void updateGuiSize(dk2::CGuiManager *gui) {
+        dk2::Size2i size = patch::hires_menu::guiSize();
+        gui->width = size.w;
+        gui->height = size.h;
+    }
+
+    // gui pixels -> units of the window and button configs
+    dk2::Pos2i toVirtual(dk2::CGuiManager *gui, const dk2::Pos2i &pos) {
+        return {pos.x * 2560 / (int) gui->width, pos.y * 1920 / (int) gui->height};
+    }
+
+    bool containsPos(const dk2::AABB &area, const dk2::Pos2i &pos) {
+        return area.minX <= pos.x && pos.x < area.maxX && area.minY <= pos.y && pos.y < area.maxY;
+    }
+
+    dk2::CButton *handleClick(dk2::CButton *btn, dk2::CDefaultPlayerInterface *plif) {
+        return (dk2::CButton *) btn->v_f8_handleClick(plif);
+    }
+
+    bool hasClickSound(dk2::CButton *btn) {
+        return btn->f6F_kind != BT_CVerticalSlider && btn->f6F_kind != BT_CHorizontalSlider && btn->f38_unkIdx != 0;
+    }
+}
+
+int dk2::CGuiManager::sub_52BC50(CDefaultPlayerInterface *plif) {
+    updateGuiSize(this);
+    this->isButtonVisited = 0;
+    this->fA4 = 0;
+    this->fA8 = 0;
+    this->mousePos = patch::hires_menu::screenToGui(*MyWindow_instance.getMousePos());
+    this->probably_isCursorAtButton();
+    Pos2i cursor = toVirtual(this, this->mousePos);
+
+    if (this->f18 == 1) this->pbtn_A0 = this->pBtn;
+    if (!this->is_clicked) {
+        if (this->pbtn_A0) this->pbtn_A0 = handleClick(this->pbtn_A0, plif);
+    } else if (CButton *captured = this->pbtn_A0) {
+        this->pbtn_A0 = handleClick(captured, plif);
+        if (!this->pbtn_A0 && hasClickSound(captured)) {
+            NameCfg &sound = g_soundNameList[captured->f38_unkIdx];
+            if (sound.f2C) g_MySound_ptr->v_fun_567810(0, sound.f24, sound.f2C);
+        }
+    } else {
+        for (CWindow *win = this->windowListEnd.f5E_next; win; win = win->f5E_next) {
+            if (!win->f44_isCurrent) continue;
+            this->currentWin = win;
+            AABB area;
+            if (!containsPos(*win->sub_52CDC0(&area), this->pos) || this->isButtonVisited) continue;
+            this->isButtonVisited = 1;
+            if (!win->f66_buttons) continue;
+            for (CButton *btn = win->f66_buttons; btn; btn = btn->f78_next) {
+                if (!btn->f5D_isVisible) continue;
+                btn->visitCursor(&this->pos);
+                if (!btn->containsPoint(&this->pos) || btn->f5D_isVisible != 1 || this->pbtn_A0) continue;
+                if (hasClickSound(btn)) {
+                    NameCfg &sound = g_soundNameList[btn->f38_unkIdx];
+                    if (sound.f28) g_MySound_ptr->v_fun_567810(0, sound.f24, sound.f28);
+                }
+                this->pbtn_A0 = handleClick(btn, plif);
+            }
+            this->is_clicked = 0;
+        }
+    }
+
+    for (CWindow *win = this->windowListEnd.f5E_next; win; win = win->f5E_next) {
+        if (!win->f44_isCurrent) continue;
+        this->currentWin = win;
+        AABB area;
+        if (!containsPos(*win->sub_52CDC0(&area), cursor)) {
+            win->f4E_isHovered = 0;
+            for (CButton *btn = win->f66_buttons; btn; btn = btn->f78_next) {
+                if (btn->f20_tickFun) btn->f20_tickFun(btn, plif);
+                if (btn == this->pbtn_A0) continue;
+                btn->f45_containsCursor = 0;
+                btn->f3D__isPressed = 0;
+                btn->field_41 = 0;
+            }
+            continue;
+        }
+        this->isButtonVisited = 1;
+        win->f4E_isHovered = 1;
+        if (!win->f66_buttons) continue;
+        for (CButton *btn = win->f66_buttons; btn; btn = btn->f78_next) {
+            if (btn->f20_tickFun) btn->f20_tickFun(btn, plif);
+            if (!btn->f5D_isVisible) continue;
+            btn->visitCursor(&cursor);
+            if (!btn->f45_containsCursor) continue;
+            this->fA4 = (uint32_t) btn;
+            if (btn->field_6B) this->fA8 = (int) btn;
+        }
+        this->is_clicked = 0;
+    }
+    return this->isButtonVisited;
+}
+
+int dk2::CGuiManager::probably_isCursorAtButton() {
+    updateGuiSize(this);
+    this->isButtonVisited = 0;
+    Pos2i cursor = toVirtual(this, this->mousePos);
+    for (CWindow *win = this->windowListEnd.f5E_next; win; win = win->f5E_next) {
+        if (!win->f44_isCurrent) continue;
+        AABB area;
+        if (!containsPos(*win->sub_52CDC0(&area), cursor)) continue;
+        if (!win->field_62_bool) return 1;
+        if (!win->f66_buttons) continue;
+        for (CButton *btn = win->f66_buttons; btn; btn = btn->f78_next) {
+            if (!btn->f5D_isVisible) continue;
+            btn->visitCursor(&cursor);
+            if (btn->f45_containsCursor) return 1;
+        }
+        return 0;
+    }
+    return 0;
+}
+
+int dk2::CGuiManager::fun_52C0A0(Pos2i mousePos, int keyCode, int isPressed) {
+    updateGuiSize(this);
+    this->isButtonVisited = 0;
+    Pos2i cursor = toVirtual(this, patch::hires_menu::screenToGui(mousePos));
+
+    auto click = [&]() {
+        this->pos = cursor;
+        this->is_clicked = 1;
+        if (keyCode == 0xF0) this->fC0 = isPressed;
+        else if (keyCode == 0xF1) this->fC4 = isPressed;
+        else if (keyCode == 0xF2) this->fC8 = isPressed;
+        return 1;
+    };
+
+    if (this->pbtn_A0) {
+        this->pbtn_A0->visitCursor(&cursor);
+        return click();
+    }
+    if (this->inputFieldTypingText) return 1;
+    if (this->spinButtonActive) return 1;
+    for (CWindow *win = this->windowListEnd.f5E_next; win; win = win->f5E_next) {
+        if (!win->f44_isCurrent) continue;
+        AABB area;
+        if (!containsPos(*win->sub_52CDC0(&area), cursor)) continue;
+        if (!win->field_62_bool || !win->f66_buttons) return click();
+        for (CButton *btn = win->f66_buttons; btn; btn = btn->f78_next) {
+            if (!btn->f5D_isVisible) continue;
+            btn->visitCursor(&cursor);
+            if (btn->f45_containsCursor) return click();
+        }
+        return 0;
+    }
+    return 0;
+}
+
 void dk2::createPanelButtons(
     CWindow *a1_win,
     CButton *a2_subBtn,
@@ -83,8 +237,7 @@ void dk2::createPanelButtons(
 
 
 int dk2::CGuiManager::createElements(WindowCfg **ppCurWinCfg, CDefaultPlayerInterface *a3_defPlayerI) {
-    this->width = MyWindow_instance.dwWidth;
-    this->height = MyWindow_instance.dwHeight;
+    updateGuiSize(this);
     this->pWindow_first = &this->windowListEnd;
     this->pbtn_A0 = NULL;
     this->f24 = 0;

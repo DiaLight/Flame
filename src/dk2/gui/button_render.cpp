@@ -9,6 +9,7 @@
 #include <dk2_functions.h>
 #include <dk2_globals.h>
 #include <patches/micro_patches.h>
+#include "patches/big_resolution_fix/hires_menu.h"
 #include "patches/opengl/opengl_patch.h"
 #include "tools/visual_debug.h"
 
@@ -413,7 +414,10 @@ char dk2::CFrontEndComponent::renderButtonsText_5329A0(
             v77_aabb.minY = 8;
             v77_aabb.maxX = v51_sz.w - 8;
             v77_aabb.maxY = v51_sz.h - 8;
-            v91_localTextRenderer.renderText(&status, &v77_aabb, v94_mbStringArr[btnIdx], &g_FontObj1_instance, NULL);
+            {
+                patch::hires_menu::RecordText record(v46_textSurf);
+                v91_localTextRenderer.renderText(&status, &v77_aabb, v94_mbStringArr[btnIdx], &g_FontObj1_instance, NULL);
+            }
 
             if(patch::opengl_patch::enabled) {
 //                dump(*v46_textSurf, "textSurf");
@@ -422,7 +426,10 @@ char dk2::CFrontEndComponent::renderButtonsText_5329A0(
             MySurface *hoverSurf = v46_textSurf + 1;
             MyNBitTexture_initWithSurf(hoverSurf);
             g_FontObj1_instance.setColor(&status, &this->color3031E);
-            v91_localTextRenderer.renderText(&status, &v77_aabb, v94_mbStringArr[btnIdx], &g_FontObj1_instance, NULL);
+            {
+                patch::hires_menu::RecordText record(hoverSurf);
+                v91_localTextRenderer.renderText(&status, &v77_aabb, v94_mbStringArr[btnIdx], &g_FontObj1_instance, NULL);
+            }
 
             if(patch::opengl_patch::enabled) {
 //                dump(*hoverSurf, "hoverSurf");
@@ -657,12 +664,18 @@ char dk2::CFrontEndComponent::bakeButton(int a2_wndId, unsigned __int8 x16Idx, i
             textAabb.minY = 8;
             textAabb.maxX = _sz.w - 8;
             textAabb.maxY = _sz.h - 8;
-            textRenderer.renderText(&status, &textAabb, mbStringArr[btnIdx], &g_FontObj1_instance, NULL);
+            {
+                patch::hires_menu::RecordText record(textSurf);
+                textRenderer.renderText(&status, &textAabb, mbStringArr[btnIdx], &g_FontObj1_instance, NULL);
+            }
 
             MySurface *hoverSurf = textSurf + 1;
             MyNBitTexture_initWithSurf(hoverSurf);
             g_FontObj1_instance.setColor(&status, &this->color3031E);
-            textRenderer.renderText(&status, &textAabb, mbStringArr[btnIdx], &g_FontObj1_instance, NULL);
+            {
+                patch::hires_menu::RecordText record(hoverSurf);
+                textRenderer.renderText(&status, &textAabb, mbStringArr[btnIdx], &g_FontObj1_instance, NULL);
+            }
 
             MySurface *maxGlowSurf = textSurf - 1;
             Bgraf color2 {0, 0xA8, 0xFF, 0xFF, 0};  // yellow color for glowing

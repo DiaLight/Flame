@@ -176,6 +176,7 @@ add_library(${TARGET} SHARED
         patches/big_resolution_fix/expand_surf_idx_array.cpp
         patches/big_resolution_fix/big_resolution_fix.cpp
         patches/big_resolution_fix/screen_resolution.cpp
+        patches/big_resolution_fix/hires_menu.cpp
 
         patches/gui/main/main_layout.cpp
         patches/gui/main/single_player/btn_custom_campaign.cpp

@@ -4,6 +4,7 @@
 
 #include "dk2_functions.h"
 #include "dk2_globals.h"
+#include "patches/big_resolution_fix/hires_menu.h"
 #include "patches/opengl/opengl_patch.h"
 #include "tools/visual_debug.h"
 #include "dk2/InputCursor.h"
@@ -50,9 +51,13 @@ int *dk2::CursorDrawer::setCursorImage(
         this->resetCursorSize(pstatus);
         return pstatus;
     }
+    Pos2i newCursorSize {
+            patch::hires_menu::cursorLength(newCursorAabb->maxX - newCursorAabb->minX),
+            patch::hires_menu::cursorLength(newCursorAabb->maxY - newCursorAabb->minY),
+    };
     // if do expand cursor surf
-    if ((unsigned int) (newCursorAabb->maxX - newCursorAabb->minX) > this->cursorSurfSize.x
-        || (unsigned int) (newCursorAabb->maxY - newCursorAabb->minY) > this->cursorSurfSize.y) {
+    if ((unsigned int) newCursorSize.x > this->cursorSurfSize.x
+        || (unsigned int) newCursorSize.y > this->cursorSurfSize.y) {
         if (this->isCursorsCreated) {
             if (this->prevIdx) {
                 Pos2i cursorPos;
@@ -63,10 +68,10 @@ int *dk2::CursorDrawer::setCursorImage(
             this->releaseCursorSurfaces();
         }
 
-        unsigned int tx = newCursorAabb->maxX - newCursorAabb->minX;
+        unsigned int tx = newCursorSize.x;
         if(tx >= this->cursorSurfSize.x) this->cursorSurfSize.x = (int) tx;
 
-        unsigned int ty = newCursorAabb->maxY - newCursorAabb->minY;
+        unsigned int ty = newCursorSize.y;
         if(ty >= this->cursorSurfSize.y) this->cursorSurfSize.y = (int) ty;
     }
     if (!this->isCursorsCreated) {
@@ -82,19 +87,27 @@ int *dk2::CursorDrawer::setCursorImage(
         p_aabb->maxY = p_aabb->minY + this->cursorSize.y;
         p_aabb++;
     }
-    this->cursorSize.y = newCursorAabb->maxY - newCursorAabb->minY;
-    this->cursorSize.x = newCursorAabb->maxX - newCursorAabb->minX;
-    static_MyDdSurfaceEx_BltWait(
-            &status,
-            &this->cursorSurf[0].ddSurfEx,
+    this->cursorSize.y = newCursorSize.y;
+    this->cursorSize.x = newCursorSize.x;
+    AABB cursorArea {
             this->ingameCursorFullSize[0].minX,
             this->ingameCursorFullSize[0].minY,
-            newCursor,
-            newCursorAabb,
-            0);
-    if (status < 0) return *pstatus = status, pstatus;
-    this->mouseToCursorOffs.x = -cursorToMouseOffs->x;
-    this->mouseToCursorOffs.y = -cursorToMouseOffs->y;
+            this->ingameCursorFullSize[0].minX + newCursorSize.x,
+            this->ingameCursorFullSize[0].minY + newCursorSize.y,
+    };
+    if (!patch::hires_menu::drawCursorImage(&this->cursorSurf[0].ddSurfEx, cursorArea, newCursor, *newCursorAabb)) {
+        static_MyDdSurfaceEx_BltWait(
+                &status,
+                &this->cursorSurf[0].ddSurfEx,
+                this->ingameCursorFullSize[0].minX,
+                this->ingameCursorFullSize[0].minY,
+                newCursor,
+                newCursorAabb,
+                0);
+        if (status < 0) return *pstatus = status, pstatus;
+    }
+    this->mouseToCursorOffs.x = -(cursorToMouseOffs->x ? patch::hires_menu::cursorLength(cursorToMouseOffs->x) : 0);
+    this->mouseToCursorOffs.y = -(cursorToMouseOffs->y ? patch::hires_menu::cursorLength(cursorToMouseOffs->y) : 0);
     this->doCursorRedraw = 1;
     return *pstatus = 0, pstatus;
 }

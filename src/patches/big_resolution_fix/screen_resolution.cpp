@@ -14,15 +14,9 @@ extern bool patch::screen_resolution::enabled = true;
 
 flame_config::define_flame_option<std::string> o_menuRes(
     "flame:menu-res", flame_config::OG_Config,
-    "Force set Menu resolution\n"
-    "dk2 supported values:\n"
-    "- 640x480\n"
-    // 1024x768
-    // 1280x1024
-    // 1600x1200
-    // 1440x900
-    // 1920x1440
-    "",
+    "Force set Menu resolution, for example 1920x1080\n"
+    "Any mode of the display from 640x480 up to its maximum. It does not depend on the game resolution\n"
+    "If the mode is not available 640x480 is used\n",
     ""
 );
 
@@ -46,6 +40,8 @@ flame_config::define_flame_option<std::string> o_gameRes(
     "",
     ""
 );
+
+extern flame_config::define_flame_option<bool> o_gog_Video_HighRes;
 
 namespace {
     uint32_t menuWidth = 0;
@@ -99,6 +95,15 @@ void patch::screen_resolution::patchMenuWindowResolution(uint32_t &width, uint32
         width = menuWidth;
         height = menuHeight;
     }
+}
+bool patch::screen_resolution::isMenuSupportedByGog() {
+    if (!enabled || !menuWidth || !menuHeight) return true;
+    // see gog::FakeDirectDraw1::EnumDisplayModes
+    if (menuWidth == 640 && menuHeight == 480) return true;
+    if (menuWidth == 800 && menuHeight == 600) return true;
+    if (menuWidth == 1024 && menuHeight == 768) return true;
+    if (!*o_gog_Video_HighRes) return false;
+    return menuWidth == 1280 && menuHeight == 1024 || menuWidth == 1600 && menuHeight == 1200;
 }
 void patch::screen_resolution::patchGameWindowResolution() {
     if (!enabled) return;
